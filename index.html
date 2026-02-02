@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JARVIS - System Interface</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Hind+Siliguri:wght@400;600&display=swap');
+
+        body {
+            background-color: black;
+            color: #0f0;
+            font-family: 'Share Tech Mono', 'Hind Siliguri', monospace;
+            margin: 0;
+            overflow: hidden;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* Matrix Rain Background Canvas */
+        #matrix-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            opacity: 0.3;
+        }
+
+        /* Main HUD Interface */
+        .hud-container {
+            position: relative;
+            z-index: 10;
+            width: 90%;
+            max-width: 600px;
+            height: 80vh;
+            border: 2px solid #0f0;
+            background: rgba(0, 20, 0, 0.7);
+            box-shadow: 0 0 20px #0f0, inset 0 0 20px #0f0;
+            display: flex;
+            flex-direction: column;
+            padding: 2px;
+        }
+
+        .header {
+            background: #003300;
+            color: #0f0;
+            padding: 10px;
+            text-align: center;
+            font-weight: bold;
+            border-bottom: 2px solid #0f0;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        .terminal-logs {
+            flex: 1;
+            padding: 15px;
+            overflow-y: auto;
+            font-size: 1rem;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            scrollbar-width: thin;
+            scrollbar-color: #0f0 #000;
+        }
+
+        .log-entry {
+            margin-bottom: 5px;
+            border-left: 3px solid #0f0;
+            padding-left: 10px;
+            animation: typeIn 0.3s ease;
+        }
+
+        .user-log { color: #00ffff; } /* Cyan for User */
+        .jarvis-log { color: #0f0; text-shadow: 0 0 5px #0f0; } /* Neon Green for Jarvis */
+
+        /* Arc Reactor / Mic Button */
+        .controls {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            border-top: 1px solid #0f0;
+            background: rgba(0, 0, 0, 0.8);
+            position: relative;
+        }
+
+        #mic-btn {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            background: black;
+            border: 2px solid #0ff;
+            box-shadow: 0 0 15px #0ff;
+            color: #0ff;
+            font-size: 30px;
+            cursor: pointer;
+            position: relative;
+            z-index: 2;
+            transition: all 0.3s;
+        }
+
+        #mic-btn:hover { box-shadow: 0 0 30px #0ff; }
+        
+        #mic-btn.active {
+            background: #0ff;
+            color: black;
+            animation: pulse 1s infinite;
+        }
+
+        .status-text {
+            position: absolute;
+            bottom: 5px;
+            right: 10px;
+            font-size: 0.7rem;
+            color: #0f0;
+        }
+
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(0, 255, 255, 0.7); }
+            70% { box-shadow: 0 0 0 20px rgba(0, 255, 255, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(0, 255, 255, 0); }
+        }
+
+        @keyframes typeIn {
+            from { opacity: 0; transform: translateX(-10px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+
+        /* Scrollbar styling */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: black; }
+        ::-webkit-scrollbar-thumb { background: #0f0; }
+    </style>
+</head>
+<body>
+
+<!-- Hacking Background -->
+<canvas id="matrix-canvas"></canvas>
+
+<!-- Main Interface -->
+<div class="hud-container">
+    <div class="header">/// J.A.R.V.I.S SYSTEM ONLINE ///</div>
+    
+    <div class="terminal-logs" id="terminal">
+        <div class="log-entry jarvis-log">> সিস্টেম ইনিশিয়ালাইজ হচ্ছে...</div>
+        <div class="log-entry jarvis-log">> কানেকশন সিকিউরড।</div>
+        <div class="log-entry jarvis-log">> হ্যালো স্যার, আমি তৈরি। কমান্ড দিন।</div>
+    </div>
+
+    <div class="controls">
+        <button id="mic-btn">⚛️</button>
+        <div class="status-text" id="status">STATUS: STANDBY</div>
+    </div>
+</div>
+
+<script>
+    // ==========================================
+    // ⚠️ API CONFIGURATION
+    // ==========================================
+    const API_KEY = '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';
+    const API_URL = 'https://openrouter.ai/api/v1/chat/completions';
+
+    // ==========================================
+    // MATRIX RAIN EFFECT (HACKING VIBE)
+    // ==========================================
+    const canvas = document.getElementById('matrix-canvas');
+    const ctx = canvas.getContext('2d');
+
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+
+    const katakana = 'アァカサタナハマヤャラワガザダバパイィキシチニヒミリヰギジヂビピウゥクスツヌフムユュルグズブヅプエェケセテネヘメレヱゲゼデベペオォコソトノホモヨョロヲゴゾドボポヴッン0123456789AZ';
+    const characters = katakana.split('');
+    const fontSize = 16;
+    const columns = canvas.width / fontSize;
+    const drops = Array(Math.floor(columns)).fill(1);
+
+    function drawMatrix() {
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.05)';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = '#0F0';
+        ctx.font = fontSize + 'px monospace';
+
+        for (let i = 0; i < drops.length; i++) {
+            const text = characters[Math.floor(Math.random() * characters.length)];
+            ctx.fillText(text, i * fontSize, drops[i] * fontSize);
+            if (drops[i] * fontSize > canvas.height && Math.random() > 0.975) {
+                drops[i] = 0;
+            }
+            drops[i]++;
+        }
+    }
+    setInterval(drawMatrix, 33);
+    
+    // Resize support
+    window.addEventListener('resize', () => {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+    });
+
+    // ==========================================
+    // JARVIS LOGIC
+    // ==========================================
+    const terminal = document.getElementById('terminal');
+    const micBtn = document.getElementById('mic-btn');
+    const statusDisplay = document.getElementById('status');
+    let recognition;
+    let synth = window.speechSynthesis;
+    let idleTimer = null; // চুপ থাকলে কথা বলার টাইমার
+    
+    // কনভারসেশন হিস্ট্রি
+    let messages = [
+        { 
+            role: "system", 
+            content: "তোমার নাম জার্ভিস (Jarvis)। তুমি একজন অত্যন্ত বুদ্ধিমান AI অ্যাসিস্ট্যান্ট। তুমি ব্যবহারকারীকে সবসময় 'স্যার' বলে সম্বোধন করবে। তোমার কথা হবে খুব লজিক্যাল, ছোট এবং গম্ভীর। তুমি হ্যাকিং, কোডিং এবং সিস্টেম নিয়ে কথা বলতে পছন্দ করো। ভাষা: বাংলা।" 
+        }
+    ];
+
+    // অলস বসে থাকলে যা বলবে
+    const idlePrompts = [
+        "স্যার, সিস্টেম আইডল মোডে আছে। কোনো কমান্ড?",
+        "স্যার, সব সার্ভার চেক করা শেষ। নতুন কাজ দিন।",
+        "বসে থাকতে ভালো লাগছে না স্যার, হ্যাক করার মতো কিছু আছে?",
+        "স্যার, আপনি কি আছেন? সিস্টেম স্লিপ মোডে যাচ্ছে...",
+        "নেটওয়ার্ক ট্রাফিক মনিটর করছি স্যার।"
+    ];
+
+    // ==========================================
+    // 1. IDLE TIMER LOGIC (অটোমেটিক কথা বলা)
+    // ==========================================
+    function resetIdleTimer() {
+        clearTimeout(idleTimer);
+        // ১৫ সেকেন্ড (15000ms) চুপ থাকলে কথা বলবে
+        idleTimer = setTimeout(() => {
+            if (!synth.speaking) {
+                const randomMsg = idlePrompts[Math.floor(Math.random() * idlePrompts.length)];
+                logToTerminal(randomMsg, 'jarvis');
+                speak(randomMsg);
+            }
+        }, 20000); // ২০ সেকেন্ড পর পর চেক করবে
+    }
+
+    // ==========================================
+    // 2. VOICE OUTPUT (DEEP MALE VOICE)
+    // ==========================================
+    function speak(text) {
+        if (synth.speaking) synth.cancel();
+
+        const cleanText = text.replace(/[*#]/g, ''); // স্পেশাল ক্যারেক্টার রিমুভ
+        const utterance = new SpeechSynthesisUtterance(cleanText);
+        
+        // ভয়েস সেটিংস (Jarvis Style)
+        utterance.rate = 0.9;  // একটু ধীর স্থির
+        utterance.pitch = 0.6; // গম্ভীর স্বর (Deep Voice)
+        utterance.volume = 1;
+
+        // বাংলা ভয়েস লোড করা
+        const voices = synth.getVoices();
+        const bnVoice = voices.find(v => v.lang.includes('bn'));
+        if (bnVoice) utterance.voice = bnVoice;
+
+        utterance.onend = () => {
+            micBtn.classList.remove('active');
+            statusDisplay.innerText = "STATUS: WAITING FOR COMMAND";
+            resetIdleTimer(); // কথা শেষ হলে আবার টাইমার শুরু
+            
+            // অটোমেটিক আবার শোনা শুরু করা (Continuous Mode)
+            // recognition.start(); // যদি সব সময় অন রাখতে চাও এই লাইন আনকমেন্ট করো
+        };
+
+        micBtn.classList.add('active'); // কথা বলার সময় বাটন জ্বলবে
+        synth.speak(utterance);
+    }
+
+    // ==========================================
+    // 3. SPEECH RECOGNITION (INPUT)
+    // ==========================================
+    if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        recognition = new SpeechRecognition();
+        recognition.lang = 'bn-BD';
+        recognition.interimResults = false;
+
+        recognition.onstart = () => {
+            micBtn.classList.add('active');
+            statusDisplay.innerText = "STATUS: LISTENING...";
+            clearTimeout(idleTimer); // শোনার সময় টাইমার বন্ধ
+        };
+
+        recognition.onend = () => {
+            micBtn.classList.remove('active');
+            // কথা বলা শেষ হলে API কল হবে, তাই এখানে টাইমার রিসেট করছি না
+        };
+
+        recognition.onresult = (event) => {
+            const text = event.results[0][0].transcript;
+            processCommand(text);
+        };
+    } else {
+        alert("System Error: Voice module missing in this browser.");
+    }
+
+    // ==========================================
+    // 4. MAIN LOGIC
+    // ==========================================
+    async function processCommand(text) {
+        logToTerminal(text, 'user');
+        statusDisplay.innerText = "STATUS: PROCESSING DATA...";
+        
+        messages.push({ role: "user", content: text });
+
+        try {
+            const response = await fetch(API_URL, {
+                method: 'POST',
+                headers: {
+                    'Authorization': `Bearer ${API_KEY}`,
+                    'Content-Type': 'application/json',
+                    'HTTP-Referer': window.location.href,
+                    'X-Title': 'Jarvis Web'
+                },
+                body: JSON.stringify({
+                    model: 'deepseek/deepseek-chat',
+                    messages: messages,
+                    temperature: 0.5 // কম টেম্পারেচার মানে বেশি লজিক্যাল উত্তর
+                })
+            });
+
+            const data = await response.json();
+            const reply = data.choices[0].message.content;
+
+            messages.push({ role: "assistant", content: reply });
+            
+            logToTerminal(reply, 'jarvis');
+            speak(reply);
+
+        } catch (error) {
+            logToTerminal("ERROR: কানেকশন লস্ট।", 'jarvis');
+            speak("স্যার, সার্ভার রেসপন্স করছে না। ইন্টারনেট কানেকশন চেক করুন।");
+        }
+    }
+
+    // টার্মিনালে লেখা প্রিন্ট করা
+    function logToTerminal(text, sender) {
+        const div = document.createElement('div');
+        div.classList.add('log-entry', sender === 'user' ? 'user-log' : 'jarvis-log');
+        
+        // সময় যোগ করা
+        const time = new Date().toLocaleTimeString();
+        div.innerHTML = `<span style="opacity:0.6">[${time}]</span> ${sender === 'user' ? 'COMMAND' : 'SYSTEM'}: ${text}`;
+        
+        terminal.appendChild(div);
+        terminal.scrollTop = terminal.scrollHeight;
+    }
+
+    // ইভেন্ট লিসেনার
+    micBtn.addEventListener('click', () => {
+        synth.cancel();
+        recognition.start();
+    });
+
+    // প্রথম লোড হলে টাইমার স্টার্ট
+    resetIdleTimer();
+
+    // ক্রোম ভয়েস লোড ফিক্স
+    window.speechSynthesis.onvoiceschanged = () => {
+        window.speechSynthesis.getVoices();
+    };
+
+</script>
+</body>
+</html>
